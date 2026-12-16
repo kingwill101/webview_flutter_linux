@@ -4,6 +4,6 @@ release:
   tag: 'webview_flutter_linux-v0.1.0-dev.3'
 artifacts:
   'linux-x64':
-    archive_sha256: 'de868bcb68c6fcdd1db71b975e8686b4ccf2694cf671d99a97ed77fa4149ad99'
-    payload_sha256: '39617286886547c2f2f49c55e2a2ce07928d9c7ad60b7cd7f4d80b8456a788b9'
+    archive_sha256: '3122fb7fa8dc23e00aad40f555ca8c06251c7056280aa5da1d28afc0a5ba56e9'
+    payload_sha256: '0b16b5b665274aae9456f34333e7ca737071f62e73ce3e12b1dabd62f36c9649'
 

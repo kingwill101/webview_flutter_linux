@@ -142,6 +142,7 @@ pub unsafe extern "C" fn webview_flutter_linux_view_create(
     javascript_can_open_windows_automatically: i32,
     javascript_can_access_clipboard: i32,
     user_agent: *const c_char,
+    profile_id: *const c_char,
     output_handle: *mut u64,
 ) -> i32 {
     if output_handle.is_null() {
@@ -155,6 +156,14 @@ pub unsafe extern "C" fn webview_flutter_linux_view_create(
         None
     } else {
         match required_c_string(user_agent).and_then(|value| CString::new(value).map_err(|_| -2)) {
+            Ok(value) => Some(value),
+            Err(status) => return status,
+        }
+    };
+    let profile = if profile_id.is_null() {
+        None
+    } else {
+        match required_c_string(profile_id) {
             Ok(value) => Some(value),
             Err(status) => return status,
         }
@@ -177,6 +186,7 @@ pub unsafe extern "C" fn webview_flutter_linux_view_create(
         javascript_can_open_windows_automatically != 0,
         javascript_can_access_clipboard != 0,
         user_agent.as_deref(),
+        profile.as_deref(),
         std::ptr::null_mut(),
     ) {
         Ok(parts) => parts,

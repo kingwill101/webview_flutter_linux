@@ -29,6 +29,7 @@ external int webviewFlutterLinuxApiVersion();
     ffi.Int32,
     ffi.Int32,
     ffi.Pointer<ffi.Char>,
+    ffi.Pointer<ffi.Char>,
     ffi.Pointer<ffi.Uint64>,
   )
 >(symbol: 'webview_flutter_linux_view_create')
@@ -39,6 +40,7 @@ external int webviewFlutterLinuxViewCreate(
   int javaScriptCanOpenWindowsAutomatically,
   int javaScriptCanAccessClipboard,
   ffi.Pointer<ffi.Char> userAgent,
+  ffi.Pointer<ffi.Char> profileId,
   ffi.Pointer<ffi.Uint64> outputHandle,
 );
 
@@ -334,11 +336,27 @@ external int webviewFlutterLinuxCookieSet(
   ffi.Pointer<ffi.Char> path,
 );
 
+/// Releases an isolated in-memory WPE network session registered for [profileId].
+@ffi.Native<ffi.Int32 Function(ffi.Pointer<ffi.Char>)>(
+  symbol: 'webview_flutter_linux_profile_dispose',
+)
+external int webviewFlutterLinuxProfileDispose(ffi.Pointer<ffi.Char> profileId);
+
 /// Starts an application-wide cookie lookup for [uri].
 @ffi.Native<ffi.Int32 Function(ffi.Uint64, ffi.Pointer<ffi.Char>)>(
   symbol: 'webview_flutter_linux_cookie_get',
 )
 external int webviewFlutterLinuxCookieGet(
+  int requestId,
+  ffi.Pointer<ffi.Char> uri,
+);
+
+/// Starts a session-scoped cookie lookup for the view [handle] and [uri].
+@ffi.Native<ffi.Int32 Function(ffi.Uint64, ffi.Uint64, ffi.Pointer<ffi.Char>)>(
+  symbol: 'webview_flutter_linux_view_cookie_get',
+)
+external int webviewFlutterLinuxViewCookieGet(
+  int handle,
   int requestId,
   ffi.Pointer<ffi.Char> uri,
 );

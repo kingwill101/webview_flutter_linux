@@ -13,6 +13,7 @@ import 'package:webview_flutter_platform_interface/webview_flutter_platform_inte
 
 import 'linux_navigation_delegate.dart';
 import 'linux_webview_download.dart';
+import 'native_cookie_store.dart';
 import 'native_frame_renderer.dart';
 import 'native_website_data_store.dart';
 import 'webview_attachment_lease.dart';
@@ -599,6 +600,14 @@ final class _LinuxHistoryEntry {
   );
 }
 
+/// Creates a Linux WebView backed by its own named website data.
+final class LinuxWebViewControllerCreationParams
+    extends PlatformWebViewControllerCreationParams {
+  const LinuxWebViewControllerCreationParams({required this.profileId});
+
+  final String profileId;
+}
+
 /// Coordinates WebView API calls with a controller-owned native WPE renderer.
 ///
 /// Native work is created lazily by the first API that requires WebKit or by a
@@ -643,7 +652,11 @@ class LinuxWebViewController extends PlatformWebViewController {
     bool initialMockCaptureDevicesEnabled = false,
     bool initialJavaScriptCanOpenWindowsAutomatically = true,
     bool initialJavaScriptCanAccessClipboard = false,
-  }) : _renderer = popupRenderer,
+  }) : _profileId = switch (params) {
+         LinuxWebViewControllerCreationParams(:final profileId) => profileId,
+         _ => null,
+       },
+       _renderer = popupRenderer,
        _textZoom = initialTextZoom,
        _textZoomWasSet = initialTextZoom != 100,
        _geolocationEnabled = initialGeolocationEnabled,
@@ -655,6 +668,7 @@ class LinuxWebViewController extends PlatformWebViewController {
        super.implementation(params);
 
   final NativeWebsiteDataStore _websiteDataStore;
+  final String? _profileId;
 
   final List<_LinuxHistoryEntry> _history = <_LinuxHistoryEntry>[];
   int _historyIndex = -1;
@@ -883,6 +897,7 @@ class LinuxWebViewController extends PlatformWebViewController {
     final renderer = NativeFrameRenderer(
       engineHandle: engineHandle,
       initialUrl: initialUrl,
+      profileId: _profileId,
       javaScriptEnabled: _javaScriptMode == JavaScriptMode.unrestricted,
       javaScriptCanOpenWindowsAutomatically:
           _javaScriptCanOpenWindowsAutomatically,
@@ -2848,4 +2863,37 @@ class LinuxWebViewController extends PlatformWebViewController {
   ) async {
     _onFullscreenChanged = onFullscreenChanged;
   }
+
+  /// Reads cookies visible to this controller's session for [url], including
+  /// `HttpOnly` cookies (isolated ephemeral profiles or default session).
+  Future<List<WebViewCookie>> getSessionCookies(Uri url) async {
+    if (url.scheme != 'http' && url.scheme != 'https') {
+      throw ArgumentError.value(
+        url,
+        'url',
+        'WPE cookie lookup requires an HTTP or HTTPS URL.',
+      );
+    }
+    final renderer = await _ensureRenderer();
+    final cookies = await NativeCookieStore().getViewCookies(
+      renderer.handle,
+      url,
+    );
+    return <WebViewCookie>[
+      for (final cookie in cookies)
+        WebViewCookie(
+          name: cookie.name,
+          value: cookie.value,
+          domain: cookie.domain,
+          path: cookie.path,
+        ),
+    ];
+  }
+
+  /// Drops the isolated in-memory WPE network session registered for [profileId].
+  ///
+  /// Existing views retain their reference until disposed; subsequent views
+  /// using [profileId] start with a clean cookie jar and storage.
+  static void disposeProfile(String profileId) =>
+      NativeCookieStore.disposeProfile(profileId);
 }

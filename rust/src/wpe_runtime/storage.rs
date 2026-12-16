@@ -81,6 +81,23 @@ fn default_cookie_manager() -> Option<*mut WebKitCookieManager> {
     (!manager.is_null()).then_some(manager)
 }
 
+/// Returns the cookie manager belonging to the network session of `handle`.
+///
+/// Isolated-profile views use an ephemeral `WebKitNetworkSession`, so reading
+/// their cookies must resolve the view's own session rather than the shared one.
+fn view_cookie_manager(handle: u64) -> Option<*mut WebKitCookieManager> {
+    let view = native_view(handle)?;
+    let session = {
+        let runtime = view.runtime.borrow();
+        let runtime = runtime.as_ref()?;
+        ToGlibPtr::<*mut glib::gobject_ffi::GObject>::to_glib_none(&runtime.network_session)
+            .0
+            .cast::<WebKitNetworkSession>()
+    };
+    let manager = unsafe { webkit_network_session_get_cookie_manager(session) };
+    (!manager.is_null()).then_some(manager)
+}
+
 /// Returns WPE's application-scoped website-data manager.
 ///
 /// The returned pointer is transfer-none and remains owned by the shared
@@ -607,6 +624,42 @@ pub unsafe extern "C" fn webview_flutter_linux_cookie_get(
 }
 
 #[unsafe(no_mangle)]
+/// Starts an asynchronous cookie lookup for the network session bound to `handle`.
+///
+/// Works for both the shared session and ephemeral `profile_id` sessions,
+/// including `HttpOnly` cookies. Completion uses the global cookie-result queue.
+///
+/// # Safety
+///
+/// `uri` must point to readable NUL-terminated UTF-8 for this call.
+pub unsafe extern "C" fn webview_flutter_linux_view_cookie_get(
+    handle: u64,
+    request_id: u64,
+    uri: *const c_char,
+) -> i32 {
+    if required_c_string(uri).is_err() {
+        return -1;
+    }
+    if request_id == 0 {
+        return -2;
+    }
+    let Some(manager) = view_cookie_manager(handle) else {
+        return -3;
+    };
+    let context = Box::new(CookieRequestContext { request_id });
+    unsafe {
+        webkit_cookie_manager_get_cookies(
+            manager,
+            uri,
+            std::ptr::null_mut(),
+            Some(cookie_get_finished),
+            Box::into_raw(context).cast(),
+        )
+    };
+    0
+}
+
+#[unsafe(no_mangle)]
 /// Starts an asynchronous clear of the shared cookie jar.
 ///
 /// WebKit is first asked whether any cookies exist so the federated API can
@@ -832,4 +885,30 @@ pub unsafe extern "C" fn webview_flutter_linux_cookie_result_copy_field(
 /// Removes the oldest completed cookie operation after Dart copied it.
 pub extern "C" fn webview_flutter_linux_cookie_result_pop() -> i32 {
     COOKIE_RESULTS.with_borrow_mut(|results| if results.pop_front().is_some() { 0 } else { -1 })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rejects_invalid_view_cookie_lookup_arguments() {
+        let uri = CString::new("https://example.com/").unwrap();
+        assert_eq!(
+            unsafe { webview_flutter_linux_view_cookie_get(1, 1, std::ptr::null()) },
+            -1
+        );
+        assert_eq!(
+            unsafe { webview_flutter_linux_view_cookie_get(1, 0, uri.as_ptr()) },
+            -2
+        );
+        assert_eq!(
+            unsafe { webview_flutter_linux_view_cookie_get(0, 1, uri.as_ptr()) },
+            -3
+        );
+        assert_eq!(
+            unsafe { webview_flutter_linux_view_cookie_get(999_999, 1, uri.as_ptr()) },
+            -3
+        );
+    }
 }

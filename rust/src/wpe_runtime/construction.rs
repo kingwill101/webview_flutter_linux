@@ -81,6 +81,7 @@ pub(super) fn build_webview(
     javascript_can_open_windows_automatically: bool,
     javascript_can_access_clipboard: bool,
     user_agent: Option<&CStr>,
+    profile_id: Option<&str>,
     related_view: *mut WebKitWebView,
 ) -> Result<BuiltWebView, i32> {
     install_headless_cursor_callbacks()?;
@@ -235,7 +236,7 @@ pub(super) fn build_webview(
             .cast::<WpeDisplay>()
     });
     let network_session = if related_view.is_null() {
-        match shared_network_session() {
+        match profile_network_session(profile_id) {
             Ok(session) => session,
             Err(status) => {
                 unsafe { glib::gobject_ffi::g_object_unref(user_content_manager.cast()) };

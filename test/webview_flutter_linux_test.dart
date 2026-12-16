@@ -110,6 +110,14 @@ void main() {
         manager.getCookies(Uri.parse('file:///tmp/index.html')),
         throwsArgumentError,
       );
+      final controller = LinuxWebViewController(
+        const PlatformWebViewControllerCreationParams(),
+      );
+      await expectLater(
+        controller.getSessionCookies(Uri.parse('file:///tmp/index.html')),
+        throwsArgumentError,
+      );
+      controller.dispose();
     },
   );
 

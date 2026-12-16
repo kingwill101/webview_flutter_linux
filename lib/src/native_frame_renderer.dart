@@ -587,6 +587,7 @@ final class NativeFrameRenderer implements Finalizable {
   NativeFrameRenderer({
     required int engineHandle,
     String initialUrl = 'about:blank',
+    String? profileId,
     bool javaScriptEnabled = true,
     bool javaScriptCanOpenWindowsAutomatically = true,
     bool javaScriptCanAccessClipboard = false,
@@ -604,6 +605,7 @@ final class NativeFrameRenderer implements Finalizable {
     final outputHandle = calloc<Uint64>();
     final nativeUrl = initialUrl.toNativeUtf8();
     final nativeUserAgent = userAgent?.toNativeUtf8();
+    final nativeProfileId = profileId?.toNativeUtf8();
     try {
       _checkStatus(
         'native WebView creation',
@@ -614,6 +616,7 @@ final class NativeFrameRenderer implements Finalizable {
           javaScriptCanOpenWindowsAutomatically ? 1 : 0,
           javaScriptCanAccessClipboard ? 1 : 0,
           nativeUserAgent?.cast() ?? nullptr,
+          nativeProfileId?.cast() ?? nullptr,
           outputHandle,
         ),
       );
@@ -640,6 +643,7 @@ final class NativeFrameRenderer implements Finalizable {
     } finally {
       calloc.free(nativeUrl);
       if (nativeUserAgent != null) calloc.free(nativeUserAgent);
+      if (nativeProfileId != null) calloc.free(nativeProfileId);
       calloc.free(outputHandle);
     }
     _attachFinalizer();
@@ -692,7 +696,7 @@ final class NativeFrameRenderer implements Finalizable {
   final int apiVersion;
 
   /// Native ABI required by this Dart implementation.
-  static const int expectedApiVersion = 28;
+  static const int expectedApiVersion = 30;
 
   static final NativeFinalizer _finalizer = NativeFinalizer(
     Native.addressOf<NativeFunction<Void Function(Pointer<Void>)>>(
@@ -2190,9 +2194,8 @@ final class NativeFrameRenderer implements Finalizable {
       final kind = NativeNavigationEventKind.fromWireValue(
         webviewFlutterLinuxWpeNavigationEventKind(handle),
       );
-      final progress = webviewFlutterLinuxWpeNavigationEventProgress(
-        handle,
-      ).clamp(0, 100);
+      final progress = webviewFlutterLinuxWpeNavigationEventProgress(handle)
+          .clamp(0, 100);
       final code = webviewFlutterLinuxWpeNavigationEventCode(handle);
       final isMainFrame =
           webviewFlutterLinuxWpeNavigationEventIsMainFrame(handle) != 0;

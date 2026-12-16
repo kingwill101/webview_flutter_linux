@@ -115,6 +115,40 @@ final class NativeCookieStore {
     }
   }
 
+  /// Returns cookies in the network session bound to native view [handle].
+  Future<List<NativeCookie>> getViewCookies(int handle, Uri url) async {
+    final nativeUrl = url.toString().toNativeUtf8();
+    try {
+      return await _submit<List<NativeCookie>>(
+        start: (requestId) => webviewFlutterLinuxViewCookieGet(
+          handle,
+          requestId,
+          nativeUrl.cast(),
+        ),
+        decode: (result) => result.cookies,
+      );
+    } finally {
+      calloc.free(nativeUrl);
+    }
+  }
+
+  /// Releases the isolated in-memory WPE network session registered for [profileId].
+  static void disposeProfile(String profileId) {
+    final nativeProfileId = profileId.toNativeUtf8();
+    try {
+      final status = webviewFlutterLinuxProfileDispose(nativeProfileId.cast());
+      if (status != 0) {
+        throw ArgumentError.value(
+          profileId,
+          'profileId',
+          'Invalid Linux WebView profile id (status $status).',
+        );
+      }
+    } finally {
+      calloc.free(nativeProfileId);
+    }
+  }
+
   /// Clears every cookie and reports whether the jar was previously non-empty.
   Future<bool> clearCookies() => _submit<bool>(
     start: webviewFlutterLinuxCookieClear,

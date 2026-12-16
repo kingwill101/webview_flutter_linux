@@ -97,7 +97,7 @@ jobs:
           file "$library"
           # Guard against packaging a stale prebuilt: the ABI 30 symbols
           # from the current Rust tree must be present in the artifact.
-          nm -D "$library" | grep -q webview_flutter_linux_profile_dispose
+          nm -D "$library" | grep webview_flutter_linux_profile_dispose >/dev/null
           readelf --dynamic "$library" | grep NEEDED
 
           maximum_glibc="$({

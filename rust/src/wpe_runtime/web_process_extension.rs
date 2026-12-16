@@ -180,6 +180,10 @@ pub(super) fn configure_web_process_extension() -> Result<(), i32> {
         std::process::id(),
     ));
     fs::create_dir_all(&directory).map_err(|_| -18)?;
+    // WebKit's sandbox only accepts absolute paths, but TMPDIR can be
+    // relative (for example "."). Canonicalize so the sandbox grant and the
+    // extension directory stay valid regardless of the inherited value.
+    let directory = directory.canonicalize().map_err(|_| -18)?;
     let destination = directory.join(EXTENSION_FILE_NAME);
     fs::copy(&source, &destination).map_err(|_| -18)?;
 

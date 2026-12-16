@@ -6,7 +6,7 @@ on:
       tag:
         description: GitHub release tag declared in native_prebuilt.yaml
         required: true
-        default: webview_flutter_linux-v0.1.0-dev.2
+        default: webview_flutter_linux-v0.1.0-dev.3
         type: string
 
 permissions:

@@ -1,3 +1,19 @@
+## 0.1.0-dev.3
+
+- Add isolated website data profiles: views created with
+  `LinuxWebViewControllerCreationParams(profileId:)` get their own ephemeral
+  WPE network session, so cookies and storage stay separate from the shared
+  session and from other profiles. Based on the paopao-x fork.
+- Add `LinuxWebViewController.getSessionCookies()` for per-view session
+  cookie reads (including `HttpOnly`) and
+  `LinuxWebViewController.disposeProfile()` to release an isolated profile.
+- Fix the web process extension directory being passed to WebKit's sandbox
+  as a relative path when `TMPDIR` is relative; it is now canonicalized to
+  an absolute path.
+- Skip building the WPE native bridge for non-Linux targets now that hooks
+  run for every consumer.
+- Native ABI 28 to 30 (internal bridge; no Dart breaking changes).
+
 ## 0.1.0-dev.2
 
 - Add an opt-in JavaScript clipboard policy backed by WPE's native setting,

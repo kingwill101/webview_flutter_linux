@@ -1,3 +1,12 @@
+## 0.1.0-dev.4
+
+- Fix dropped characters in HTML inputs. Printable key events that reach
+  the framework were declined by the platform IME (focus transitions and
+  filter declines) but were swallowed in expectation of an IME commit that
+  never arrived, losing characters in fields such as email and password
+  inputs. They now synthesize the editing-model commit so no text is lost.
+- No native changes; the 0.1.0-dev.3 prebuilt artifact is reused.
+
 ## 0.1.0-dev.3
 
 - Add isolated website data profiles: views created with

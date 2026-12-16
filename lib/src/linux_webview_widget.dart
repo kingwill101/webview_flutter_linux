@@ -1335,9 +1335,16 @@ class _LinuxWebViewSurfaceState extends State<_LinuxWebViewSurface>
         keyboard.isAltPressed ||
         keyboard.isMetaPressed;
     if (textInputActive && !hasCommandModifier && _isPrintableText(character)) {
-      // Flutter's Linux text-input plugin has already offered this key to the
-      // system IME. Forwarding it as a raw WPE key as well would insert plain
-      // characters twice and bypass dead-key composition.
+      // The Linux embedder offers every key to the system IME before
+      // dispatching it to the framework. A consumed key never reaches this
+      // handler and its text arrives through updateEditingValue; a printable
+      // event seen here was declined by the IME (focus transitions and
+      // filter declines), so no commit is coming. Synthesize the commit
+      // instead of dropping the character. Forwarding the raw key as well
+      // would insert twice and bypass the editing model.
+      if (event is! KeyUpEvent) {
+        _commitCharacter(character!);
+      }
       return KeyEventResult.handled;
     }
     final characterCode = character == null || character.isEmpty
@@ -1362,6 +1369,52 @@ class _LinuxWebViewSurfaceState extends State<_LinuxWebViewSurface>
       );
     });
     return KeyEventResult.handled;
+  }
+
+  /// Commits a printable character whose key event reached the framework.
+  ///
+  /// Mirrors the editing-model update the embedder would have produced for
+  /// a consumed key: replace the active selection, advance the caret, and
+  /// mirror the new value back to the platform connection so both sides
+  /// stay in sync. An active composition belongs to the system IME and is
+  /// left untouched.
+  void _commitCharacter(String character) {
+    final composing = _editingValue.composing;
+    if (composing.isValid && !composing.isCollapsed) return;
+    final inputMethodState = _nativeInputMethodState;
+    if (_renderer == null || !(inputMethodState?.focused ?? false)) return;
+    final value = _editingValue;
+    final selection = value.selection;
+    final start = selection.isValid ? selection.start : value.text.length;
+    final end = selection.isValid ? selection.end : value.text.length;
+    final newValue = TextEditingValue(
+      text: value.text.replaceRange(start, end, character),
+      selection: TextSelection.collapsed(offset: start + character.length),
+    );
+    final commands = browserTextInputCommands(value, newValue);
+    _editingValue = newValue;
+    _textInputConnection?.setEditingState(newValue);
+    _sendTextInputCommands(commands);
+  }
+
+  /// Applies native input-method commands to the active renderer.
+  void _sendTextInputCommands(List<BrowserTextInputCommand> commands) {
+    final renderer = _renderer;
+    if (renderer == null) return;
+    _safeInput(() {
+      for (final command in commands) {
+        switch (command) {
+          case BrowserSetPreedit(:final text, :final cursorOffset):
+            renderer.setInputMethodPreedit(text, cursorOffset);
+          case BrowserCommitText(:final text):
+            renderer.commitInputMethodText(text);
+          case BrowserDeleteSurrounding(:final offset, :final characterCount):
+            renderer.deleteInputMethodSurrounding(offset, characterCount);
+          case BrowserCancelPreedit():
+            renderer.cancelInputMethodPreedit();
+        }
+      }
+    });
   }
 
   bool _isPrintableText(String? character) =>
@@ -1394,20 +1447,7 @@ class _LinuxWebViewSurfaceState extends State<_LinuxWebViewSurface>
       _sendBoundarySelection(value);
       return;
     }
-    _safeInput(() {
-      for (final command in commands) {
-        switch (command) {
-          case BrowserSetPreedit(:final text, :final cursorOffset):
-            renderer.setInputMethodPreedit(text, cursorOffset);
-          case BrowserCommitText(:final text):
-            renderer.commitInputMethodText(text);
-          case BrowserDeleteSurrounding(:final offset, :final characterCount):
-            renderer.deleteInputMethodSurrounding(offset, characterCount);
-          case BrowserCancelPreedit():
-            renderer.cancelInputMethodPreedit();
-        }
-      }
-    });
+    _sendTextInputCommands(commands);
   }
 
   /// Replays Home/End selection changes consumed by Flutter's Linux text model.

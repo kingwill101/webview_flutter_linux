@@ -1,3 +1,10 @@
+## 0.1.0-dev.5
+
+- Widen the `irondash_engine_context` constraint to `>=0.5.5 <0.7.0` so
+  consumers on upstream's 0.6.0-dev native-assets line resolve the hosted
+  package instead of a git fork. The Dart and Linux API surface used by
+  this package is unchanged between the two lines.
+
 ## 0.1.0-dev.4
 
 - Fix dropped characters in HTML inputs. Printable key events that reach

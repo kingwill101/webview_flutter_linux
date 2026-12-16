@@ -77,6 +77,11 @@ jobs:
 
       - name: Build native library from source
         shell: bash
+        env:
+          # The archive checkout has no .git, so the hook would otherwise
+          # download the previous release's prebuilt (per the committed
+          # lock) instead of compiling this tree. Force a source build.
+          WEBVIEW_FLUTTER_LINUX_FORCE_SOURCE_BUILD: "1"
         run: |
           dart run native_prebuilt build \
             --target "$TARGET" \
@@ -90,6 +95,9 @@ jobs:
           library="built-library/$TARGET/libwebview_flutter_linux_native.so"
           test -f "$library"
           file "$library"
+          # Guard against packaging a stale prebuilt: the ABI 30 symbols
+          # from the current Rust tree must be present in the artifact.
+          nm -D "$library" | grep -q webview_flutter_linux_profile_dispose
           readelf --dynamic "$library" | grep NEEDED
 
           maximum_glibc="$({
